@@ -130,6 +130,7 @@ export default {
       touchendY: 0,
       touchstartTime: 0,
       touchIdentifier: null,
+      touchstartTarget: null,
       chapters: [],
       isSearching: false,
       searchResults: [],
@@ -340,6 +341,20 @@ export default {
         return
       }
 
+      // Homelab patch: tap the left/right 30% of the screen to turn the page (epub only)
+      if (this.isEpub && !this.tocOpen && !this.showSettings && touchTimeMs < 500) {
+        const tapDistance = Math.hypot(this.touchendX - this.touchstartX, this.touchendY - this.touchstartY)
+        const target = this.touchstartTarget
+        const onControl = target && target.closest && target.closest('button, a, input, select, textarea, [role="button"]')
+        if (tapDistance < 10 && !onControl) {
+          const width = window.innerWidth
+          // Deferred so epub.js's own touchend snap-to-page handling can't undo the turn
+          if (this.touchendX < width * 0.3) return setTimeout(() => this.prev(), 350)
+          if (this.touchendX > width * 0.7) return setTimeout(() => this.next(), 350)
+          return
+        }
+      }
+
       const touchDistanceX = Math.abs(this.touchendX - this.touchstartX)
       const touchDistanceY = Math.abs(this.touchendY - this.touchstartY)
       const touchDistance = Math.sqrt(Math.pow(this.touchstartX - this.touchendX, 2) + Math.pow(this.touchstartY - this.touchendY, 2))
@@ -368,6 +383,7 @@ export default {
       this.touchstartY = e.touches[0].screenY
       this.touchstartTime = Date.now()
       this.touchIdentifier = e.touches[0].identifier
+      this.touchstartTarget = e.target
     },
     touchend(e) {
       if (this.touchIdentifier !== e.changedTouches[0].identifier) {
